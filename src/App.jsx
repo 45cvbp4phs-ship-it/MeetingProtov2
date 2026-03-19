@@ -1,26 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 
-// ─── Auth ───────────────────────────────────────────────────────────
-async function loginAPI(username, password) {
-  const r = await fetch("/api/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password }),
-  });
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error || "Login fehlgeschlagen");
-  return d;
-}
-
-async function verifyToken(token) {
-  const r = await fetch("/api/verify", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!r.ok) return null;
-  return r.json();
-}
-
 // ─── IndexedDB ──────────────────────────────────────────────────────
 const DB = "MeetingMindV2";
 function openDB() {
@@ -135,8 +114,13 @@ OFFENE PUNKTE: [Kommagetrennte Liste oder "Keine"]
 TEILNEHMER: [Erkannte Namen oder "Nicht erkannt"]
 Auf Deutsch. Sei extrem knapp.`;
 
-// ─── Icons ──────────────────────────────────────────────────────────
-const MicSVG = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>;
+// ─── Icons (SVG components) ─────────────────────────────────────────
+const MicSVG = () => (
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>
+  </svg>
+);
 const StopSVG = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>;
 const SendSVG = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>;
 const ArchiveSVG = () => <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>;
@@ -144,7 +128,6 @@ const GearSVG = () => <svg width="21" height="21" viewBox="0 0 24 24" fill="none
 const BackSVG = () => <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>;
 const TrashSVG = () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>;
 const SearchSVG = () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>;
-const LogoutSVG = () => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>;
 
 const WaveAnim = () => (
   <svg width="36" height="20" viewBox="0 0 36 20" fill="none" style={{ display: "block" }}>
@@ -157,136 +140,8 @@ const WaveAnim = () => (
   </svg>
 );
 
-// ─── Login Screen ───────────────────────────────────────────────────
-function LoginScreen({ onLogin }) {
-  const [user, setUser] = useState("");
-  const [pass, setPass] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  const handleSubmit = async () => {
-    if (!user.trim() || !pass) return;
-    setError(""); setLoading(true);
-    try {
-      const data = await loginAPI(user.trim(), pass);
-      onLogin(data.token, data.username);
-    } catch (e) {
-      setError(e.message);
-    }
-    setLoading(false);
-  };
-
-  return (
-    <div style={LS.wrap}>
-      <div style={LS.card}>
-        <div style={LS.icon}>🎙️</div>
-        <div style={LS.title}>Meeting Mind</div>
-        <div style={LS.sub}>Anmelden um fortzufahren</div>
-
-        {error && <div style={LS.error}>{error}</div>}
-
-        <input
-          style={LS.input}
-          type="text"
-          placeholder="Benutzername"
-          value={user}
-          onChange={e => setUser(e.target.value)}
-          onKeyDown={e => e.key === "Enter" && handleSubmit()}
-          autoComplete="username"
-          autoCapitalize="off"
-        />
-        <input
-          style={LS.input}
-          type="password"
-          placeholder="Passwort"
-          value={pass}
-          onChange={e => setPass(e.target.value)}
-          onKeyDown={e => e.key === "Enter" && handleSubmit()}
-          autoComplete="current-password"
-        />
-        <button
-          style={{ ...LS.btn, opacity: loading || !user.trim() || !pass ? 0.5 : 1 }}
-          onClick={handleSubmit}
-          disabled={loading || !user.trim() || !pass}
-        >
-          {loading ? "Wird geprüft..." : "Anmelden"}
-        </button>
-      </div>
-      <div style={LS.footer}>Zugriff nur mit gültigen Zugangsdaten</div>
-    </div>
-  );
-}
-
-const LS = {
-  wrap: { fontFamily: "'Outfit',system-ui,sans-serif", background: "#060710", minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24 },
-  card: { width: "100%", maxWidth: 360, display: "flex", flexDirection: "column", gap: 14 },
-  icon: { fontSize: 48, textAlign: "center", marginBottom: 4 },
-  title: { fontSize: 26, fontWeight: 700, textAlign: "center", color: "rgba(255,255,255,0.88)", letterSpacing: "-0.02em" },
-  sub: { fontSize: 14, textAlign: "center", color: "rgba(255,255,255,0.25)", marginBottom: 8 },
-  error: { background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.15)", borderRadius: 11, padding: "10px 14px", fontSize: 13, color: "#f87171", textAlign: "center" },
-  input: { width: "100%", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 13, padding: "14px 16px", color: "#e2e4ea", fontSize: 15, outline: "none", fontFamily: "inherit", boxSizing: "border-box" },
-  btn: { width: "100%", background: "linear-gradient(135deg,#3b82f6,#6366f1)", border: "none", borderRadius: 13, padding: "14px 0", color: "#fff", fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", marginTop: 4, transition: "opacity 0.2s" },
-  footer: { marginTop: 32, fontSize: 12, color: "rgba(255,255,255,0.1)", textAlign: "center" },
-};
-
 // ─── Main App ───────────────────────────────────────────────────────
-export default function App() {
-  const [authState, setAuthState] = useState("loading"); // loading | login | ready
-  const [username, setUsername] = useState("");
-  const [token, setToken] = useState("");
-
-  // Check for existing session
-  useEffect(() => {
-    const stored = localStorage.getItem("mm2_token");
-    if (stored) {
-      verifyToken(stored).then(data => {
-        if (data?.valid) {
-          setToken(stored);
-          setUsername(data.username);
-          setAuthState("ready");
-        } else {
-          localStorage.removeItem("mm2_token");
-          setAuthState("login");
-        }
-      }).catch(() => {
-        setAuthState("login");
-      });
-    } else {
-      setAuthState("login");
-    }
-  }, []);
-
-  const handleLogin = (newToken, name) => {
-    localStorage.setItem("mm2_token", newToken);
-    setToken(newToken);
-    setUsername(name);
-    setAuthState("ready");
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem("mm2_token");
-    setToken("");
-    setUsername("");
-    setAuthState("login");
-  };
-
-  if (authState === "loading") {
-    return (
-      <div style={{ fontFamily: "'Outfit',system-ui,sans-serif", background: "#060710", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.2)", fontSize: 14 }}>
-        Wird geladen...
-      </div>
-    );
-  }
-
-  if (authState === "login") {
-    return <LoginScreen onLogin={handleLogin} />;
-  }
-
-  return <MeetingMind username={username} onLogout={handleLogout} />;
-}
-
-// ─── Meeting Mind (Protected) ───────────────────────────────────────
-function MeetingMind({ username, onLogout }) {
+export default function MeetingMind() {
   const [view, setView] = useState("meeting");
   const [apiKey, setApiKey] = useState("");
   const [chat, setChat] = useState([]);
@@ -313,6 +168,7 @@ function MeetingMind({ username, onLogout }) {
   const lastAnalyzed = useRef("");
   const meetStartRef = useRef(null);
 
+  // Load settings
   useEffect(() => {
     try {
       const k = localStorage.getItem("mm2_key"); if (k) setApiKey(k);
@@ -382,7 +238,7 @@ function MeetingMind({ username, onLogout }) {
       speech.stop();
       if (speech.text.trim()) {
         setSaving(true);
-        const m = { date: meetStartRef.current || new Date().toISOString(), transcript: speech.text.trim(), duration: time, title: "", summary: "", decisions: "", openPoints: "", participants: "", insights: insights.map(i => i.text), user: username };
+        const m = { date: meetStartRef.current || new Date().toISOString(), transcript: speech.text.trim(), duration: time, title: "", summary: "", decisions: "", openPoints: "", participants: "", insights: insights.map(i => i.text) };
         const s = await makeSummary(speech.text.trim());
         if (s) { m.title = s.title || ""; m.summary = s.summary || ""; m.decisions = s.decisions || ""; m.openPoints = s.open || ""; m.participants = s.participants || ""; }
         await saveMeeting(m).catch(() => {});
@@ -431,6 +287,7 @@ function MeetingMind({ username, onLogout }) {
   const hasSR = typeof window !== "undefined" && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const filtered = meetings.filter(m => { if (!search.trim()) return true; const s = search.toLowerCase(); return [m.transcript, m.title, m.summary].some(f => f?.toLowerCase().includes(s)); });
 
+  // ─── Render ───────────────────────────────────────────────────────
   return (
     <div style={S.root}>
       <style>{`
@@ -453,15 +310,7 @@ function MeetingMind({ username, onLogout }) {
           {speech.on && <span style={S.liveTag}><span style={S.liveD} />LIVE</span>}
           {analyzing && <span style={{ ...S.liveD, background: "#fbbf24", width: 7, height: 7, marginLeft: 2 }} />}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
-          {view === "meeting" && (
-            <>
-              <span style={S.userBadge}>{username}</span>
-              <button style={S.iBtn} onClick={() => setView("archive")}><ArchiveSVG /></button>
-              <button style={S.iBtn} onClick={() => setView("settings")}><GearSVG /></button>
-            </>
-          )}
-        </div>
+        {view === "meeting" && <div style={{ display: "flex", gap: 2 }}><button style={S.iBtn} onClick={() => setView("archive")}><ArchiveSVG /></button><button style={S.iBtn} onClick={() => setView("settings")}><GearSVG /></button></div>}
       </header>
 
       {/* TABS */}
@@ -483,17 +332,29 @@ function MeetingMind({ username, onLogout }) {
           <main style={S.main}>
             {!hasSR && <div style={S.nil}>🚫<br/>Spracherkennung nicht unterstützt. Nutze Chrome oder Safari.</div>}
             {hasSR && !apiKey && <div style={S.nil}>🔑<br/>Bitte <button style={S.link} onClick={() => setView("settings")}>API-Key hinterlegen</button></div>}
-            {hasSR && apiKey && !speech.on && !saving && <div style={S.nil}><div style={{ fontSize: 44, marginBottom: 12, opacity: 0.3 }}>🎙️</div><div style={{ fontSize: 16, fontWeight: 500, opacity: 0.25 }}>Bereit</div><div style={{ fontSize: 13, opacity: 0.13, marginTop: 4 }}>Angemeldet als {username}</div></div>}
+            {hasSR && apiKey && !speech.on && !saving && <div style={S.nil}><div style={{ fontSize: 44, marginBottom: 12, opacity: 0.3 }}>🎙️</div><div style={{ fontSize: 16, fontWeight: 500, opacity: 0.25 }}>Bereit</div><div style={{ fontSize: 13, opacity: 0.13, marginTop: 4 }}>Transkription läuft lokal</div></div>}
             {saving && <div style={S.nil}><div style={{ animation: "spin 1s linear infinite", display: "inline-block", fontSize: 20 }}>⏳</div><br/><span style={{ opacity: 0.3, fontSize: 13 }}>Zusammenfassung wird erstellt...</span></div>}
 
             {speech.on && tab === "transcript" && (
-              <div style={S.txArea}>{speech.text}{speech.interim && <span style={S.txGhost}>{speech.interim}</span>}<div ref={tRef} /></div>
+              <div style={S.txArea}>
+                {speech.text}{speech.interim && <span style={S.txGhost}>{speech.interim}</span>}
+                <div ref={tRef} />
+              </div>
             )}
+
             {speech.on && tab === "chat" && (
               <div style={S.chArea}>
                 {chat.length === 0 && <div style={{ ...S.nil, padding: "36px 20px" }}><span style={{ opacity: 0.15, fontSize: 13 }}>Fragen zum Meeting oder zu vergangenen Gesprächen stellen</span></div>}
                 {chat.map((m, i) => (
-                  <div key={i} style={{ ...S.bub, background: m.role === "user" ? "rgba(96,165,250,0.07)" : "rgba(255,255,255,0.02)", border: `1px solid ${m.role === "user" ? "rgba(96,165,250,0.1)" : "rgba(255,255,255,0.03)"}`, borderRadius: m.role === "user" ? "16px 16px 4px 16px" : "16px 16px 16px 4px", marginLeft: m.role === "user" ? "auto" : 0, color: m.role === "user" ? "rgba(147,197,253,0.85)" : "rgba(255,255,255,0.55)", animation: "slideUp 0.2s ease" }}>
+                  <div key={i} style={{
+                    ...S.bub,
+                    background: m.role === "user" ? "rgba(96,165,250,0.07)" : "rgba(255,255,255,0.02)",
+                    border: `1px solid ${m.role === "user" ? "rgba(96,165,250,0.1)" : "rgba(255,255,255,0.03)"}`,
+                    borderRadius: m.role === "user" ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
+                    marginLeft: m.role === "user" ? "auto" : 0,
+                    color: m.role === "user" ? "rgba(147,197,253,0.85)" : "rgba(255,255,255,0.55)",
+                    animation: "slideUp 0.2s ease",
+                  }}>
                     {m.role === "assistant" && <div style={S.bubLbl}>✦ Meeting Mind</div>}
                     <div style={{ whiteSpace: "pre-wrap" }}>{m.text}</div>
                   </div>
@@ -502,16 +363,21 @@ function MeetingMind({ username, onLogout }) {
                 <div ref={cRef} />
               </div>
             )}
+
             {speech.on && tab === "insights" && (
               <div style={S.insArea}>
                 {insights.length === 0 && <div style={{ ...S.nil, padding: "36px 20px" }}><span style={{ opacity: 0.15, fontSize: 13 }}>Hinweise erscheinen automatisch (alle {intv}s)</span></div>}
                 {insights.map((ins, i) => (
-                  <div key={i} style={S.insCard}><div style={S.insText}>{ins.text}</div><div style={S.insTime}>{new Date(ins.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</div></div>
+                  <div key={i} style={S.insCard}>
+                    <div style={S.insText}>{ins.text}</div>
+                    <div style={S.insTime}>{new Date(ins.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</div>
+                  </div>
                 ))}
               </div>
             )}
           </main>
 
+          {/* BOTTOM */}
           <div style={S.bot}>
             {speech.on && tab === "transcript" && (
               <div style={S.spkRow}>
@@ -581,17 +447,6 @@ function MeetingMind({ username, onLogout }) {
       {/* ═══ SETTINGS ═══ */}
       {view === "settings" && (
         <main style={{ ...S.main, padding: 20, paddingBottom: 40 }}>
-          {/* User info */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", background: "rgba(96,165,250,0.04)", border: "1px solid rgba(96,165,250,0.08)", borderRadius: 13, marginBottom: 24 }}>
-            <div>
-              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.3)" }}>Angemeldet als</div>
-              <div style={{ fontSize: 16, fontWeight: 600, color: "rgba(255,255,255,0.8)", marginTop: 2 }}>{username}</div>
-            </div>
-            <button style={S.logoutBtn} onClick={onLogout}>
-              <LogoutSVG /> Abmelden
-            </button>
-          </div>
-
           <SetField label="API-Key">
             <div style={{ position: "relative" }}>
               <input type={keyVis ? "text" : "password"} style={S.sIn} value={apiKey} onChange={e => { setApiKey(e.target.value); try { localStorage.setItem("mm2_key", e.target.value); } catch {} }} placeholder="sk-ant-..." />
@@ -619,6 +474,7 @@ function MeetingMind({ username, onLogout }) {
   );
 }
 
+// ─── Tiny components ────────────────────────────────────────────────
 function Sec({ label, text }) {
   return <div style={S.dtSec}><div style={S.dtLbl}>{label}</div><div style={S.dtTxt}>{text}</div></div>;
 }
@@ -629,30 +485,35 @@ function SetField({ label, children }) {
 // ─── Styles ─────────────────────────────────────────────────────────
 const S = {
   root: { fontFamily: "'Outfit',system-ui,sans-serif", background: "#060710", color: "#dfe1e8", minHeight: "100vh", maxWidth: 480, margin: "0 auto", display: "flex", flexDirection: "column" },
+  // Header
   hdr: { padding: "13px 14px 11px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.035)", background: "rgba(6,7,16,0.9)", backdropFilter: "blur(28px)", position: "sticky", top: 0, zIndex: 30 },
   hdrTitle: { fontSize: 16, fontWeight: 600, letterSpacing: "-0.01em", color: "rgba(255,255,255,0.82)" },
   iBtn: { background: "none", border: "none", color: "rgba(255,255,255,0.3)", padding: 7, cursor: "pointer", borderRadius: 9, display: "flex", alignItems: "center" },
   liveTag: { display: "inline-flex", alignItems: "center", gap: 5, padding: "2px 9px 2px 7px", borderRadius: 20, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.18)", fontSize: 10, fontWeight: 700, color: "#ef4444", letterSpacing: "0.1em" },
   liveD: { width: 6, height: 6, borderRadius: "50%", background: "#ef4444", animation: "pulse 1.5s ease infinite", display: "inline-block" },
-  userBadge: { fontSize: 11, fontWeight: 500, color: "rgba(96,165,250,0.7)", padding: "3px 8px", borderRadius: 8, background: "rgba(96,165,250,0.08)", border: "1px solid rgba(96,165,250,0.1)", marginRight: 4 },
-  logoutBtn: { display: "flex", alignItems: "center", gap: 6, background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.1)", borderRadius: 10, padding: "8px 14px", color: "#f87171", fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "inherit" },
+  // Tabs
   tabs: { display: "flex", borderBottom: "1px solid rgba(255,255,255,0.035)", background: "rgba(6,7,16,0.92)", position: "sticky", top: 49, zIndex: 25 },
   tabOn: { flex: 1, padding: "9px 0", background: "none", border: "none", borderBottom: "2px solid #60a5fa", color: "#60a5fa", fontSize: 12.5, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 },
   tabOff: { flex: 1, padding: "9px 0", background: "none", border: "none", borderBottom: "2px solid transparent", color: "rgba(255,255,255,0.25)", fontSize: 12.5, fontWeight: 500, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 },
   badge: { padding: "1px 6px", borderRadius: 8, fontSize: 10, fontWeight: 600, background: "rgba(251,191,36,0.15)", color: "#fbbf24" },
   badgeB: { padding: "1px 6px", borderRadius: 8, fontSize: 10, fontWeight: 600, background: "rgba(96,165,250,0.12)", color: "#60a5fa" },
+  // Main
   main: { flex: 1, overflowY: "auto", paddingBottom: 185 },
   nil: { textAlign: "center", padding: "70px 28px", color: "rgba(255,255,255,0.18)", fontSize: 14, lineHeight: 1.8 },
   link: { background: "none", border: "none", color: "#60a5fa", fontSize: 14, cursor: "pointer", textDecoration: "underline", fontFamily: "inherit" },
+  // Transcript
   txArea: { padding: "14px 18px", fontSize: 14.5, lineHeight: 1.9, color: "rgba(255,255,255,0.6)", whiteSpace: "pre-wrap" },
   txGhost: { color: "rgba(255,255,255,0.15)", fontStyle: "italic" },
+  // Chat
   chArea: { padding: "10px 14px" },
   bub: { padding: "10px 14px", marginBottom: 8, fontSize: 13.5, lineHeight: 1.65, maxWidth: "88%" },
   bubLbl: { fontSize: 10.5, fontWeight: 600, color: "rgba(167,139,250,0.6)", marginBottom: 5, letterSpacing: "0.02em" },
+  // Insights
   insArea: { padding: "10px 14px" },
   insCard: { background: "rgba(251,191,36,0.04)", border: "1px solid rgba(251,191,36,0.08)", borderRadius: 13, padding: "11px 13px", marginBottom: 7, animation: "slideUp 0.25s ease" },
   insText: { fontSize: 13, lineHeight: 1.6, color: "rgba(251,191,36,0.8)" },
   insTime: { fontSize: 10.5, color: "rgba(251,191,36,0.25)", marginTop: 5, fontFamily: "'JetBrains Mono',monospace" },
+  // Bottom
   bot: { position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 480, background: "linear-gradient(to top, #060710 72%, transparent)", padding: "14px 14px 26px", zIndex: 20, display: "flex", flexDirection: "column", gap: 8 },
   spkRow: { display: "flex", gap: 5, alignItems: "center" },
   spkIn: { flex: 1, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 9, padding: "7px 11px", color: "#dfe1e8", fontSize: 12.5, outline: "none", fontFamily: "inherit" },
@@ -663,6 +524,7 @@ const S = {
   recRow: { display: "flex", alignItems: "center", justifyContent: "center", gap: 18 },
   tmr: { fontSize: 12.5, fontWeight: 500, fontVariantNumeric: "tabular-nums", minWidth: 48, textAlign: "center", fontFamily: "'JetBrains Mono',monospace", color: "rgba(255,255,255,0.2)" },
   rec: (on) => ({ width: 60, height: 60, borderRadius: "50%", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", background: on ? "linear-gradient(135deg,#ef4444,#b91c1c)" : "linear-gradient(135deg,#3b82f6,#6366f1)", boxShadow: on ? "0 0 30px rgba(239,68,68,0.3)" : "0 4px 20px rgba(59,130,246,0.2)", transition: "all 0.3s", animation: on ? "glow 2s ease infinite" : "none" }),
+  // Archive
   srchWrap: { display: "flex", alignItems: "center", gap: 9, padding: "11px 14px", margin: "8px 14px 0", background: "rgba(255,255,255,0.025)", borderRadius: 13, border: "1px solid rgba(255,255,255,0.03)", color: "rgba(255,255,255,0.2)" },
   srchIn: { flex: 1, background: "none", border: "none", color: "#dfe1e8", fontSize: 13.5, outline: "none", fontFamily: "inherit" },
   arcCnt: { padding: "10px 18px 2px", fontSize: 11.5, color: "rgba(255,255,255,0.15)", fontWeight: 500, letterSpacing: "0.05em", textTransform: "uppercase" },
@@ -672,12 +534,14 @@ const S = {
   mPrev: { fontSize: 12.5, color: "rgba(255,255,255,0.3)", lineHeight: 1.6, marginTop: 5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" },
   mTags: { display: "flex", gap: 5, marginTop: 7, flexWrap: "wrap" },
   mTag: (c) => ({ padding: "2px 7px", borderRadius: 7, fontSize: 10.5, fontWeight: 500, background: c === "g" ? "rgba(34,197,94,0.06)" : "rgba(251,191,36,0.06)", color: c === "g" ? "rgba(34,197,94,0.6)" : "rgba(251,191,36,0.6)", border: `1px solid ${c === "g" ? "rgba(34,197,94,0.1)" : "rgba(251,191,36,0.1)"}` }),
+  // Detail
   dtHead: { padding: "18px 18px 14px", borderBottom: "1px solid rgba(255,255,255,0.03)" },
   dtTitle: { fontSize: 19, fontWeight: 700, color: "rgba(255,255,255,0.88)", marginBottom: 3 },
   dtSec: { padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,0.025)" },
   dtLbl: { fontSize: 11.5, fontWeight: 600, color: "rgba(255,255,255,0.3)", letterSpacing: "0.04em", textTransform: "uppercase", marginBottom: 7 },
   dtTxt: { fontSize: 13.5, lineHeight: 1.7, color: "rgba(255,255,255,0.55)" },
   dtIns: { fontSize: 12.5, lineHeight: 1.6, color: "rgba(251,191,36,0.65)", padding: "5px 0", borderBottom: "1px solid rgba(255,255,255,0.015)" },
+  // Settings
   sLbl: { display: "block", fontSize: 11.5, fontWeight: 600, color: "rgba(255,255,255,0.3)", letterSpacing: "0.05em", textTransform: "uppercase", marginBottom: 7 },
   sIn: { width: "100%", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 11, padding: "11px 14px", paddingRight: 44, color: "#dfe1e8", fontSize: 13.5, outline: "none", fontFamily: "inherit", boxSizing: "border-box" },
   sSel: { width: "100%", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 11, padding: "11px 14px", color: "#dfe1e8", fontSize: 13.5, outline: "none", fontFamily: "inherit", boxSizing: "border-box", appearance: "none" },
